@@ -1,24 +1,24 @@
 {
   "compiler": {
-    "baseRevision": "f7d29bd9",
-    "binarySha256": "8ff44fabb92c949e68240ce6541038fd52e2f3c04d1a9ac470031e4238541c3a",
-    "hasLocalSourceChanges": true
+    "baseRevision": "3cbdfd53",
+    "binarySha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
+    "hasLocalSourceChanges": false
   },
   "machine": {
-    "cpu": "AMD EPYC 7763 64-Core Processor",
-    "logicalCpus": 8,
-    "memoryGiB": 15.6,
-    "os": "Linux-7.0.0-1014-azure-x86_64-with-glibc2.39",
-    "node": "v20.19.0"
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 12,
+    "memoryGiB": 18,
+    "os": "darwin-27.2.0-arm64",
+    "node": "v26.13.0"
   },
   "lilscript": [
     {
       "library": "mdast-util-to-hastlil",
       "objective": "raw",
       "command": [
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/bin/lilscript",
+        "/Users/yeargun/lilscript/target/release/lilscript",
         "--config",
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/configs/mdast-util-to-hastlil-raw.toml",
+        "/var/folders/vf/53n3jwf51hn88prktllrbjcc0000gn/T/lil-fleet-mdast-util-to-hastlil-xHkkhV/lilscript-raw.toml",
         "--target",
         "js-module",
         "--mode",
@@ -26,29 +26,31 @@
         "--jobs",
         "1",
         "--out-dir",
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/artifacts/mdast-util-to-hastlil/raw",
+        "/var/folders/vf/53n3jwf51hn88prktllrbjcc0000gn/T/lil-fleet-mdast-util-to-hastlil-xHkkhV/out-compat-raw",
         "--explain",
         "json",
         "--cache",
         "off",
         "--logical-work",
-        "8000000000"
+        "16000000000"
       ],
-      "wallSeconds": 89.56511131599837,
+      "wallSeconds": 11.269610791999963,
       "returncode": 0,
-      "compilerSha256": "8ff44fabb92c949e68240ce6541038fd52e2f3c04d1a9ac470031e4238541c3a",
-      "configSha256": "5564cbc82a0c82ad3eaeb4f683960a949fbc90389cd31355eadb38328eae595c",
-      "measuredAt": "2026-10-03T13:41:53.347291+00:00",
-      "outputSha256": "4a21cb64d5983fd59a1b2f98aa8a431945dc42aff71e46648041400042a88b76",
-      "raw": 17373
+      "compilerSha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
+      "configSha256": "6459380762dc550e8e2c2cbcb8485c975c2a71d22f69cb088483b0379ab98ef8",
+      "measuredAt": "2026-11-28T11:32:26.603Z",
+      "outputSha256": "68ab5aee49236c2384755e73d941ef441d917eb362a5b555f8c6ea60a54c37b9",
+      "raw": 13834,
+      "gzip9": 5617,
+      "brotli11": 5075
     },
     {
       "library": "mdast-util-to-hastlil",
       "objective": "gzip",
       "command": [
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/bin/lilscript",
+        "/Users/yeargun/lilscript/target/release/lilscript",
         "--config",
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/configs/mdast-util-to-hastlil-gzip.toml",
+        "/var/folders/vf/53n3jwf51hn88prktllrbjcc0000gn/T/lil-fleet-mdast-util-to-hastlil-xHkkhV/lilscript-gzip.toml",
         "--target",
         "js-module",
         "--mode",
@@ -56,29 +58,31 @@
         "--jobs",
         "1",
         "--out-dir",
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/artifacts/mdast-util-to-hastlil/gzip",
+        "/var/folders/vf/53n3jwf51hn88prktllrbjcc0000gn/T/lil-fleet-mdast-util-to-hastlil-xHkkhV/out-compat-gzip",
         "--explain",
         "json",
         "--cache",
         "off",
         "--logical-work",
-        "8000000000"
+        "16000000000"
       ],
-      "wallSeconds": 57.14282882200496,
+      "wallSeconds": 9.788309917000007,
       "returncode": 0,
-      "compilerSha256": "8ff44fabb92c949e68240ce6541038fd52e2f3c04d1a9ac470031e4238541c3a",
-      "configSha256": "eb9fe9be82c99fd9c14e2c9bd5ec8e6a039a9b502a29f21ce081d6413b7d58f9",
-      "measuredAt": "2026-10-03T13:42:50.516764+00:00",
-      "outputSha256": "86d32adeaa52ef29118616476b3f153de601bd9bb89e85210e9ebae562bbef7b",
-      "raw": 18116
+      "compilerSha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
+      "configSha256": "7262fdd035aefcd82c0f2391db38f9fe753dd3dc61f8a5cc238a9f9546def8f1",
+      "measuredAt": "2026-11-28T11:32:26.603Z",
+      "outputSha256": "9c1fdd81b1b0643ec6c9c441ed4af80e48c6a02e69f38e3ee43778735e0a14af",
+      "raw": 14226,
+      "gzip9": 5395,
+      "brotli11": 4907
     },
     {
       "library": "mdast-util-to-hastlil",
       "objective": "brotli",
       "command": [
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/bin/lilscript",
+        "/Users/yeargun/lilscript/target/release/lilscript",
         "--config",
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/configs/mdast-util-to-hastlil-brotli.toml",
+        "/var/folders/vf/53n3jwf51hn88prktllrbjcc0000gn/T/lil-fleet-mdast-util-to-hastlil-xHkkhV/lilscript-brotli.toml",
         "--target",
         "js-module",
         "--mode",
@@ -86,21 +90,23 @@
         "--jobs",
         "1",
         "--out-dir",
-        "/home/azureuser/lilscript-rebuild-reports/2026-10-03-site-refresh/artifacts/mdast-util-to-hastlil/brotli",
+        "/var/folders/vf/53n3jwf51hn88prktllrbjcc0000gn/T/lil-fleet-mdast-util-to-hastlil-xHkkhV/out-compat-brotli",
         "--explain",
         "json",
         "--cache",
         "off",
         "--logical-work",
-        "8000000000"
+        "16000000000"
       ],
-      "wallSeconds": 159.61651305299893,
+      "wallSeconds": 23.582265042000014,
       "returncode": 0,
-      "compilerSha256": "8ff44fabb92c949e68240ce6541038fd52e2f3c04d1a9ac470031e4238541c3a",
-      "configSha256": "b56dc19dde637fb2a298bc16f5899cea1bed75d383a84c7d4abf93686fba5b06",
-      "measuredAt": "2026-10-03T13:45:30.138503+00:00",
-      "outputSha256": "37ffcb47820dfff07d2bb3f2c743b78b59332e037c20abd0bdef967475c9cff4",
-      "raw": 18174
+      "compilerSha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
+      "configSha256": "859137f86dbd9c75e31a772cbe92c601aacba246961343996c0d2d5fbdf4b830",
+      "measuredAt": "2026-11-28T11:32:26.603Z",
+      "outputSha256": "d497f4837c814872c1c2249be97e5937f125218569cad91fa8e753c368186c0d",
+      "raw": 14378,
+      "gzip9": 5463,
+      "brotli11": 4917
     }
   ],
   "upstream": {

@@ -1,0 +1,2 @@
+import { defaultFootnoteBackContent as _e0, defaultFootnoteBackLabel as _e1, defaultHandlers as _e2, toHast as _e3 } from "../../src/entry.lil";
+export JsValue _n = JS.array(_e0, _e1, _e2, _e3);

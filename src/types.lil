@@ -1,28 +1,23 @@
 // @ungap/structured-clone, as mdast-util-to-hast imports it: the runtime's structuredClone, else its polyfill.
 import { structuredClone } from "./structured-clone.lil";
 
-extern JsValue Object;
 extern JsValue String;
 
+JsValue ownProp = JS.object()["hasOwnProperty"];
+
 export bool hasOwn(JsValue obj, string key) {
-  return JS.call(JS.get(JS.get(Object, "prototype"), "hasOwnProperty"), obj, key).truthy();
+  return JS.call(ownProp, obj, key).truthy();
 }
 
 export string jsString(JsValue value) {
   if (value is string) {
     return value;
   }
-  if (JS.isUndefined(value)) {
-    return "undefined";
-  }
-  if (JS.isNullish(value)) {
-    return "null";
-  }
   return JS.string(JS.call(String, JS.undefined(), value));
 }
 
 export string stringField(JsValue node, string key) {
-  JsValue value = JS.get(node, key);
+  JsValue value = node[key];
   if (value is string) {
     return value;
   }
@@ -30,17 +25,7 @@ export string stringField(JsValue node, string key) {
 }
 
 export string definitionId(JsValue node) {
-  return jsString(JS.get(node, "identifier")).toUpperCase();
-}
-
-export JsValue emptyChildren() {
-  return JS.array();
-}
-
-export JsValue arr1(JsValue a) {
-  JsValue out = JS.array();
-  JS.push(out, a);
-  return out;
+  return jsString(node["identifier"]).toUpperCase();
 }
 
 export JsValue element(string tagName, JsValue properties, JsValue children) {
@@ -60,18 +45,18 @@ export JsValue rootNode(JsValue children) {
 }
 
 export void assignProps(JsValue target, JsValue source) {
-  if (JS.isUndefined(source) || JS.isNullish(source) || JS.typeOf(source) != "object") {
+  if (JS.isNullish(source) || JS.typeOf(source) != "object") {
     return;
   }
   for (string key in source) {
     if (hasOwn(source, key)) {
-      target[key] = JS.get(source, key);
+      target[key] = source[key];
     }
   }
 }
 
 export JsValue cloneValue(JsValue value) {
-  return JS.call(structuredClone, JS.undefined(), value);
+  return structuredClone(value);
 }
 
 bool asciiAlphanumeric(int code) {
@@ -79,39 +64,18 @@ bool asciiAlphanumeric(int code) {
 }
 
 bool uriSafe(int code) {
-  if (code == 33 || code == 35 || code == 36 || code == 61 || code == 95 || code == 126) {
-    return true;
-  }
-  if (code >= 38 && code <= 59) {
-    return true;
-  }
-  if (code >= 63 && code <= 90) {
-    return true;
-  }
-  if (code >= 97 && code <= 122) {
-    return true;
-  }
-  return false;
+  return code == 33 || code == 35 || code == 36 || code == 61 || code == 95 || code == 126
+    || (code >= 38 && code <= 59)
+    || (code >= 63 && code <= 90)
+    || (code >= 97 && code <= 122);
 }
 
 string fromCharCode1(int code) {
-  JsValue value = JS.call(JS.get(String, "fromCharCode"), String, code);
-  if (value is string) {
-    return value;
-  }
-  return "";
+  return JS.assume(JS.invoke(String, "fromCharCode", code));
 }
 
 string fromCharCode2(int a, int b) {
-  JsValue value = JS.call(JS.get(String, "fromCharCode"), String, a, b);
-  if (value is string) {
-    return value;
-  }
-  return "";
-}
-
-string encodeComponent(string value) {
-  return JS.encodeURIComponent(value);
+  return JS.assume(JS.invoke(String, "fromCharCode", a, b));
 }
 
 export string normalizeUri(string value) {
@@ -130,10 +94,7 @@ export string normalizeUri(string value) {
         replace = fromCharCode1(code);
       }
     } else if (code > 55295 && code < 57344) {
-      int next = 0;
-      if (index + 1 < n) {
-        next = value.charCodeAt(index + 1);
-      }
+      int next = if (index + 1 < n) { value.charCodeAt(index + 1) } else { 0 };
       if (code < 56320 && next > 56319 && next < 57344) {
         replace = fromCharCode2(code, next);
         skip = 1;
@@ -144,14 +105,10 @@ export string normalizeUri(string value) {
       replace = fromCharCode1(code);
     }
     if (replace.length > 0) {
-      result = result + value.slice(start, index) + encodeComponent(replace);
+      result = result + value.slice(start, index) + JS.encodeURIComponent(replace);
       start = index + skip + 1;
-      replace = "";
     }
-    if (skip > 0) {
-      index = index + skip;
-    }
-    index = index + 1;
+    index = index + skip + 1;
   }
   return result + value.slice(start);
 }
@@ -189,12 +146,8 @@ export string trimLines(string source) {
   int last = 0;
   JsValue found = search.exec(source);
   while (!JS.isNullish(found)) {
-    int index = JS.number(JS.get(found, "index")).toInt();
-    JsValue full = found[0];
-    string matched = "";
-    if (full is string) {
-      matched = full;
-    }
+    int index = JS.number(found["index"]).toInt();
+    string matched = JS.assume(found[0]);
     result = result + trimLine(source.slice(last, index), last > 0, true) + matched;
     last = index + matched.length;
     found = search.exec(source);
@@ -221,14 +174,12 @@ export JsValue wrapNodes(JsValue nodes, JsValue looseVal) {
   if (loose) {
     JS.push(result, textNode("\n"));
   }
-  int n = JS.number(JS.get(nodes, "length")).toInt();
-  int i = 0;
-  while (i < n) {
+  int n = nodes.length.toInt();
+  for (int i = 0; i < n; i++) {
     if (i > 0) {
       JS.push(result, textNode("\n"));
     }
     JS.push(result, nodes[i]);
-    i = i + 1;
   }
   if (loose && n > 0) {
     JS.push(result, textNode("\n"));
@@ -237,156 +188,108 @@ export JsValue wrapNodes(JsValue nodes, JsValue looseVal) {
 }
 
 JsValue copyPoint(JsValue point) {
-  if (JS.isUndefined(point) || JS.isNullish(point) || JS.typeOf(point) != "object") {
+  if (JS.isNullish(point) || JS.typeOf(point) != "object") {
     return JS.undefined();
   }
-  JsValue line = JS.get(point, "line");
-  JsValue column = JS.get(point, "column");
+  JsValue line = point["line"];
+  JsValue column = point["column"];
   if (!(line is float) || JS.number(line) <= 0.0 || !(column is float) || JS.number(column) <= 0.0) {
     return JS.undefined();
   }
-  JsValue offset = JS.get(point, "offset");
-  JsValue out = JS.object();
-  out["line"] = line;
-  out["column"] = column;
-  if (offset is float && JS.number(offset) > -1.0) {
-    out["offset"] = offset;
-  } else {
-    out["offset"] = JS.undefined();
-  }
-  return out;
+  JsValue offset = point["offset"];
+  return JS.object(
+    "line", line,
+    "column", column,
+    "offset", if (offset is float && JS.number(offset) > -1.0) { offset } else { JS.undefined() }
+  );
 }
 
 export JsValue copyPosition(JsValue node) {
-  JsValue pos = JS.get(node, "position");
-  if (JS.isUndefined(pos) || JS.isNullish(pos) || JS.typeOf(pos) != "object") {
+  JsValue pos = node["position"];
+  if (JS.isNullish(pos) || JS.typeOf(pos) != "object") {
     return JS.undefined();
   }
-  JsValue start = copyPoint(JS.get(pos, "start"));
-  JsValue end = copyPoint(JS.get(pos, "end"));
-  if (JS.isUndefined(start) || JS.isNullish(start) || JS.isUndefined(end) || JS.isNullish(end)) {
+  JsValue start = copyPoint(pos["start"]);
+  JsValue end = copyPoint(pos["end"]);
+  if (JS.isNullish(start) || JS.isNullish(end)) {
     return JS.undefined();
   }
   return JS.object("start", start, "end", end);
 }
 
 export JsValue pointSide(JsValue node, string side) {
-  if (JS.isUndefined(node) || JS.isNullish(node) || JS.typeOf(node) != "object") {
+  if (JS.isNullish(node) || JS.typeOf(node) != "object") {
     return JS.undefined();
   }
-  JsValue pos = JS.get(node, "position");
-  if (JS.isUndefined(pos) || JS.isNullish(pos) || JS.typeOf(pos) != "object") {
+  JsValue pos = node["position"];
+  if (JS.isNullish(pos) || JS.typeOf(pos) != "object") {
     return JS.undefined();
   }
-  return copyPoint(JS.get(pos, side));
+  return copyPoint(pos[side]);
 }
 
 export void patchNode(JsValue from, JsValue to) {
   JsValue pos = copyPosition(from);
-  if (!(JS.isUndefined(pos) || JS.isNullish(pos))) {
+  if (!JS.isNullish(pos)) {
     to["position"] = pos;
   }
 }
 
 export JsValue applyData(JsValue from, JsValue to) {
-  JsValue data = JS.get(from, "data");
-  if (JS.isUndefined(from) || JS.isNullish(from) || JS.isUndefined(data) || JS.isNullish(data)) {
+  if (JS.isNullish(from)) {
+    return to;
+  }
+  JsValue data = from["data"];
+  if (JS.isNullish(data)) {
     return to;
   }
   JsValue result = to;
-  JsValue hName = JS.get(data, "hName");
-  JsValue hChildren = JS.get(data, "hChildren");
-  JsValue hProperties = JS.get(data, "hProperties");
+  JsValue hName = data["hName"];
+  JsValue hChildren = data["hChildren"];
+  JsValue hProperties = data["hProperties"];
   if (hName is string) {
-    string name = hName;
-    JsValue t = JS.get(result, "type");
-    if (t is string && t == "element") {
-      result["tagName"] = name;
+    if (JS.strictEqual(result["type"], "element")) {
+      result["tagName"] = hName;
     } else {
-      JsValue kids = JS.get(result, "children");
+      JsValue kids = result["children"];
       if (!JS.isArray(kids)) {
-        kids = arr1(result);
+        kids = JS.array(result);
       }
-      result = element(name, JS.object(), kids);
+      result = element(hName, JS.object(), kids);
     }
   }
-  JsValue resultType = JS.get(result, "type");
-  if (resultType is string && resultType == "element" && !JS.isUndefined(hProperties) && !JS.isNullish(hProperties)) {
-    JsValue props = JS.get(result, "properties");
-    if (JS.isUndefined(props) || JS.isNullish(props)) {
+  if (JS.strictEqual(result["type"], "element") && !JS.isNullish(hProperties)) {
+    JsValue props = result["properties"];
+    if (JS.isNullish(props)) {
       props = JS.object();
       result["properties"] = props;
     }
     assignProps(props, cloneValue(hProperties));
   }
-  if (hasOwn(result, "children") && !JS.isUndefined(JS.get(result, "children")) && !JS.isNullish(JS.get(result, "children")) && !JS.isUndefined(hChildren) && !JS.isNullish(hChildren)) {
+  if (hasOwn(result, "children") && !JS.isNullish(result["children"]) && !JS.isNullish(hChildren)) {
     result["children"] = hChildren;
   }
   return result;
 }
 
 export string optionString(JsValue options, string key, string fallback) {
-  if (JS.isUndefined(options) || JS.isNullish(options)) {
+  if (JS.isNullish(options)) {
     return fallback;
   }
-  JsValue value = JS.get(options, key);
+  JsValue value = options[key];
   if (value is string) {
     return value;
   }
   return fallback;
 }
 
-export bool optionFlag(JsValue options, string key) {
-  if (JS.isUndefined(options) || JS.isNullish(options)) {
-    return false;
-  }
-  return JS.get(options, key).truthy();
-}
-
-
 export bool arrayIncludes(JsValue arr, string value) {
-  if (!JS.isArray(arr)) {
-    return false;
-  }
-  int n = JS.number(JS.get(arr, "length")).toInt();
-  int i = 0;
-  while (i < n) {
-    JsValue item = arr[i];
-    if (item is string && item == value) {
-      return true;
-    }
-    i = i + 1;
-  }
-  return false;
+  return JS.isArray(arr) && JS.invoke(arr, "includes", value).truthy();
 }
 
 export int arrayIndexOf(JsValue arr, JsValue value) {
   if (!JS.isArray(arr)) {
     return -1;
   }
-  int n = JS.number(JS.get(arr, "length")).toInt();
-  int i = 0;
-  while (i < n) {
-    if (arr[i] == value) {
-      return i;
-    }
-    i = i + 1;
-  }
-  return -1;
-}
-
-export int stringIndexOf(JsValue arr, string value) {
-  if (!JS.isArray(arr)) {
-    return -1;
-  }
-  int n = JS.number(JS.get(arr, "length")).toInt();
-  int i = 0;
-  while (i < n) {
-    JsValue item = arr[i];
-    if (item is string && item == value) {
-      return i;
-    }
-    i = i + 1;
-  }
-  return -1;
+  return JS.number(JS.invoke(arr, "indexOf", value)).toInt();
 }
