@@ -2,33 +2,60 @@ extern JsValue Object;
 extern JsValue String;
 extern JsValue structuredClone;
 
+export extern class MdNode {
+  string type;
+  JsValue value;
+  JsValue children;
+  string tagName;
+  JsValue properties;
+  JsValue data;
+  JsValue position;
+  JsValue url;
+  JsValue title;
+  JsValue alt;
+  JsValue identifier;
+  JsValue label;
+  JsValue referenceType;
+  JsValue depth;
+  JsValue start;
+  JsValue ordered;
+  JsValue spread;
+  JsValue checked;
+  JsValue lang;
+  JsValue meta;
+  JsValue align;
+}
+
+export MdNode md(JsValue node) {
+  return JS.assume(node);
+}
+
+export bool isType(JsValue node, string type) {
+  return md(node).type == type;
+}
+
+export bool isElement(JsValue node, string tag) {
+  return md(node).type == "element" && md(node).tagName == tag;
+}
+
+export string textValue(JsValue node) {
+  JsValue value = md(node).value;
+  if (value is string) {
+    return value;
+  }
+  return JS.string(value);
+}
+
 export bool hasOwn(JsValue obj, string key) {
   return JS.call(JS.get(JS.get(Object, "prototype"), "hasOwnProperty"), obj, key).truthy();
 }
 
 export string jsString(JsValue value) {
-  if (value is string) {
-    return value;
-  }
-  if (JS.isUndefined(value)) {
-    return "undefined";
-  }
-  if (JS.isNullish(value)) {
-    return "null";
-  }
   return JS.string(value);
 }
 
-export string stringField(JsValue node, string key) {
-  JsValue value = JS.get(node, key);
-  if (value is string) {
-    return value;
-  }
-  return "";
-}
-
 export string definitionId(JsValue node) {
-  return jsString(JS.get(node, "identifier")).toUpperCase();
+  return ("" + md(node).identifier).toUpperCase();
 }
 
 export JsValue emptyChildren() {
@@ -81,21 +108,7 @@ bool asciiAlphanumeric(int code) {
   return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }
 
-bool uriSafe(int code) {
-  if (code == 33 || code == 35 || code == 36 || code == 61 || code == 95 || code == 126) {
-    return true;
-  }
-  if (code >= 38 && code <= 59) {
-    return true;
-  }
-  if (code >= 63 && code <= 90) {
-    return true;
-  }
-  if (code >= 97 && code <= 122) {
-    return true;
-  }
-  return false;
-}
+Regex uriSafeRe = new Regex("[!#$&-;=?-Z_a-z~]");
 
 string fromCharCode1(int code) {
   JsValue value = JS.call(JS.get(String, "fromCharCode"), String, code);
@@ -118,25 +131,27 @@ string encodeComponent(string value) {
 }
 
 export string normalizeUri(string value) {
-  string result = "";
-  int index = 0;
+  string[] parts = [];
+  int index = -1;
   int start = 0;
+  int skip = 0;
   int n = value.length;
-  while (index < n) {
+  while (true) {
+    index = index + 1;
+    if (index >= n) {
+      break;
+    }
     int code = value.charCodeAt(index);
     string replace = "";
-    int skip = 0;
-    if (code == 37 && index + 2 < n && asciiAlphanumeric(value.charCodeAt(index + 1)) && asciiAlphanumeric(value.charCodeAt(index + 2))) {
+    if (code == 37 && asciiAlphanumeric(value.charCodeAt(index + 1)) && asciiAlphanumeric(value.charCodeAt(index + 2))) {
       skip = 2;
     } else if (code < 128) {
-      if (!uriSafe(code)) {
-        replace = fromCharCode1(code);
+      string ch = fromCharCode1(code);
+      if (!uriSafeRe.test(ch)) {
+        replace = ch;
       }
     } else if (code > 55295 && code < 57344) {
-      int next = 0;
-      if (index + 1 < n) {
-        next = value.charCodeAt(index + 1);
-      }
+      int next = value.charCodeAt(index + 1);
       if (code < 56320 && next > 56319 && next < 57344) {
         replace = fromCharCode2(code, next);
         skip = 1;
@@ -147,16 +162,25 @@ export string normalizeUri(string value) {
       replace = fromCharCode1(code);
     }
     if (replace.length > 0) {
-      result = result + value.slice(start, index) + encodeComponent(replace);
+      parts.push(value.slice(start, index));
+      parts.push(encodeComponent(replace));
       start = index + skip + 1;
       replace = "";
     }
     if (skip > 0) {
       index = index + skip;
+      skip = 0;
     }
-    index = index + 1;
   }
-  return result + value.slice(start);
+  return parts.join("") + value.slice(start);
+}
+
+export string normalizeNodeUri(JsValue node) {
+  JsValue url = md(node).url;
+  if (url is string) {
+    return normalizeUri(url);
+  }
+  return normalizeUri("");
 }
 
 string trimLine(string value, bool start, bool end) {
@@ -186,23 +210,26 @@ string trimLine(string value, bool start, bool end) {
   return "";
 }
 
+Regex lineEndingRe = new Regex("\\r?\\n|\\r", "g");
+
 export string trimLines(string source) {
-  Regex search = new Regex("\\r\\n|\\n|\\r", "g");
-  string result = "";
+  string[] lines = [];
   int last = 0;
-  JsValue found = search.exec(source);
-  while (!JS.isNullish(found)) {
+  JsValue found = lineEndingRe.exec(source);
+  while (!(JS.isUndefined(found) || JS.isNullish(found))) {
     int index = JS.number(JS.get(found, "index")).toInt();
-    JsValue full = found[0];
     string matched = "";
+    JsValue full = found[0];
     if (full is string) {
       matched = full;
     }
-    result = result + trimLine(source.slice(last, index), last > 0, true) + matched;
+    lines.push(trimLine(source.slice(last, index), last > 0, true));
+    lines.push(matched);
     last = index + matched.length;
-    found = search.exec(source);
+    found = lineEndingRe.exec(source);
   }
-  return result + trimLine(source.slice(last), last > 0, false);
+  lines.push(trimLine(source.slice(last), last > 0, false));
+  return lines.join("");
 }
 
 export string trimMarkdownSpaceStart(string value) {
@@ -224,7 +251,7 @@ export JsValue wrapNodes(JsValue nodes, JsValue looseVal) {
   if (loose) {
     JS.push(result, textNode("\n"));
   }
-  int n = JS.number(JS.get(nodes, "length")).toInt();
+  int n = nodes.length.toInt();
   int i = 0;
   while (i < n) {
     if (i > 0) {

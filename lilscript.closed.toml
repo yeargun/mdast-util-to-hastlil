@@ -1,12 +1,12 @@
 # closed LilScript world — extern class keys may mangle
 [javascript]
 priority = "size-first"
-optimization_level = 12
+optimization_level = 13
 cost_model = "brotli"
 assume_pristine_builtins = true
 strip_console = true
 local_name_reserve = 48
-candidate_search = "off"
+candidate_search = "always"
 function_spelling = "arrow"
 public_aggregate_abi = "named"
 

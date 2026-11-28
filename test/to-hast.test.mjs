@@ -102,7 +102,7 @@ describe("@itslil/mdast-util-to-hast library", () => {
   it("keeps pinned option and tree keys in the library artifact", () => {
     const source = readFileSync(resolve(root, "dist/to-hast.esm.js"), "utf8")
     assert.match(source, /allowDangerousHtml/)
-    assert.match(source, /["']type["']/)
+    assert.match(source, /["']type["']|\.type\b/)
     assert.match(source, /export\{[^}]*\btoHast\b/)
   })
 

@@ -8,7 +8,6 @@ import {
   definitionId,
   element,
   emptyChildren,
-  firstLang,
   hasOwn,
   jsString,
   normalizeUri,
@@ -17,15 +16,19 @@ import {
   pointSide,
   rawNode,
   rootNode,
-  stringField,
+  isElement,
+  isType,
+  md,
+  MdNode,
+  normalizeNodeUri,
   stringIndexOf,
+  textValue,
   textNode,
   trimLines,
   trimMarkdownSpaceStart,
   wrapNodes
 } from "./types.lil";
 
-extern JsValue Error;
 extern JsValue Map;
 
 JsValue stateAll(JsValue state, JsValue node) {
@@ -46,7 +49,7 @@ JsValue handleRoot(JsValue _s, JsValue state, JsValue node, JsValue _p) {
 }
 
 JsValue handleText(JsValue _s, JsValue state, JsValue node, JsValue _p) {
-  return finish(state, node, textNode(trimLines(jsString(JS.get(node, "value")))));
+  return finish(state, node, textNode(trimLines(textValue(node))));
 }
 
 JsValue handleBlockquote(JsValue _s, JsValue state, JsValue node, JsValue _p) {
@@ -78,24 +81,19 @@ JsValue handleThematicBreak(JsValue _s, JsValue state, JsValue node, JsValue _p)
 }
 
 JsValue handleHeading(JsValue _s, JsValue state, JsValue node, JsValue _p) {
-  JsValue depthVal = JS.get(node, "depth");
-  string depth = "1";
-  if (depthVal is float) {
-    depth = depthVal.toInt().toString();
-  }
-  return finish(state, node, element("h" + depth, JS.object(), stateAll(state, node)));
+  return finish(state, node, element("h" + jsString(md(node).depth), JS.object(), stateAll(state, node)));
 }
 
 JsValue handleHtml(JsValue _s, JsValue state, JsValue node, JsValue _p) {
   if (JS.get(JS.get(state, "options"), "allowDangerousHtml").truthy()) {
-    return finish(state, node, rawNode(stringField(node, "value")));
+    return finish(state, node, rawNode(textValue(node)));
   }
   return JS.undefined();
 }
 
 JsValue handleImage(JsValue _s, JsValue state, JsValue node, JsValue _p) {
   JsValue props = JS.object();
-  props["src"] = normalizeUri(stringField(node, "url"));
+  props["src"] = normalizeNodeUri(node);
   JsValue alt = JS.get(node, "alt");
   if (!(JS.isUndefined(alt) || JS.isNullish(alt))) {
     props["alt"] = alt;
@@ -108,30 +106,29 @@ JsValue handleImage(JsValue _s, JsValue state, JsValue node, JsValue _p) {
 }
 
 JsValue handleInlineCode(JsValue _s, JsValue state, JsValue node, JsValue _p) {
-  Regex nl = new Regex("\\r\\n|\\n|\\r", "g");
-  JsValue text = textNode(stringField(node, "value").replace(nl, " "));
+  Regex nl = new Regex("\\r?\\n|\\r", "g");
+  JsValue text = textNode(textValue(node).replace(nl, " "));
   JS.call(JS.get(state, "patch"), state, node, text);
   return finish(state, node, element("code", JS.object(), arr1(text)));
 }
 
 JsValue handleCode(JsValue _s, JsValue state, JsValue node, JsValue _p) {
-  JsValue raw = JS.get(node, "value");
+  MdNode n = md(node);
   string value = "";
-  if (raw is string && raw.length > 0) {
-    value = raw + "\n";
+  if (n.value.truthy()) {
+    value = textValue(node) + "\n";
   }
   JsValue props = JS.object();
-  JsValue langVal = JS.get(node, "lang");
-  if (langVal is string && langVal.length > 0) {
-    string lang = firstLang(langVal);
-    if (lang.length > 0) {
-      props["className"] = arr1("language-" + lang);
+  JsValue langVal = n.lang;
+  if (langVal.truthy()) {
+    JsValue language = JS.invoke(jsString(langVal), "split", new Regex("\\s+"));
+    if (language.length > 0.0) {
+      props["className"] = arr1("language-" + jsString(language[0]));
     }
   }
   JsValue result = element("code", props, arr1(textNode(value)));
-  JsValue meta = JS.get(node, "meta");
-  if (!JS.isUndefined(meta) && !JS.isNullish(meta) && meta.truthy()) {
-    result["data"] = JS.object("meta", meta);
+  if (n.meta.truthy()) {
+    result["data"] = JS.object("meta", n.meta);
   }
   JS.call(JS.get(state, "patch"), state, node, result);
   result = JS.call(JS.get(state, "applyData"), state, node, result);
@@ -147,18 +144,18 @@ JsValue handleTableCell(JsValue _s, JsValue state, JsValue node, JsValue _p) {
 JsValue handleInlineMath(JsValue _s, JsValue state, JsValue node, JsValue _p) {
   JsValue props = JS.object();
   props["className"] = arr2("math", "math-inline");
-  return element("span", props, arr1(textNode(stringField(node, "value"))));
+  return element("span", props, arr1(textNode(textValue(node))));
 }
 
 JsValue handleMath(JsValue _s, JsValue state, JsValue node, JsValue _p) {
   JsValue props = JS.object();
   props["className"] = arr2("math", "math-display");
-  return element("div", props, arr1(textNode(stringField(node, "value"))));
+  return element("div", props, arr1(textNode(textValue(node))));
 }
 
 JsValue handleLink(JsValue _s, JsValue state, JsValue node, JsValue _p) {
   JsValue props = JS.object();
-  props["href"] = normalizeUri(stringField(node, "url"));
+  props["href"] = normalizeNodeUri(node);
   JsValue title = JS.get(node, "title");
   if (!(JS.isUndefined(title) || JS.isNullish(title))) {
     props["title"] = title;
@@ -176,10 +173,10 @@ bool itemIsLoose(JsValue node) {
 }
 
 bool listIsLoose(JsValue node) {
-  if (JS.get(node, "type") is string && JS.get(node, "type") == "list" && JS.get(node, "spread").truthy()) {
+  if (isType(node, "list") && md(node).spread.truthy()) {
     return true;
   }
-  if (!(JS.get(node, "type") is string) || JS.get(node, "type") != "list") {
+  if (!isType(node, "list")) {
     return false;
   }
   JsValue children = JS.get(node, "children");
@@ -204,62 +201,38 @@ JsValue handleListItem(JsValue _s, JsValue state, JsValue node, JsValue parent) 
     loose = listIsLoose(parent);
   }
   JsValue props = JS.object();
-  JsValue checkedVal = JS.get(node, "checked");
+  JsValue checkedVal = md(node).checked;
   if (checkedVal is bool) {
-    JsValue paragraph = JS.undefined();
-    if (JS.number(JS.get(results, "length")) > 0.0) {
-      JsValue head = results[0];
-      if (JS.get(head, "type") is string && JS.get(head, "type") == "element" && JS.get(head, "tagName") is string && JS.get(head, "tagName") == "p") {
-        paragraph = head;
-      }
-    }
-    if (JS.isUndefined(paragraph) || JS.isNullish(paragraph)) {
+    JsValue head = results[0];
+    JsValue paragraph = head;
+    if (!(head.truthy() && isElement(head, "p"))) {
       paragraph = element("p", JS.object(), emptyChildren());
-      JsValue next = arr1(paragraph);
-      int i = 0;
-      int n = JS.number(JS.get(results, "length")).toInt();
-      while (i < n) {
-        JS.push(next, results[i]);
-        i = i + 1;
-      }
-      results = next;
+      JS.invoke(results, "unshift", paragraph);
     }
-    JsValue pKids = JS.get(paragraph, "children");
+    JsValue pKids = md(paragraph).children;
     if (!JS.isArray(pKids)) {
       pKids = emptyChildren();
+      paragraph["children"] = pKids;
     }
-    JsValue withBox = arr1(element("input", JS.object("type", "checkbox", "checked", checkedVal, "disabled", true), emptyChildren()));
-    if (JS.number(JS.get(pKids, "length")) > 0.0) {
-      JS.push(withBox, textNode(" "));
+    if (pKids.length > 0.0) {
+      JS.invoke(pKids, "unshift", textNode(" "));
     }
-    int q = 0;
-    int qn = JS.number(JS.get(pKids, "length")).toInt();
-    while (q < qn) {
-      JS.push(withBox, pKids[q]);
-      q = q + 1;
-    }
-    paragraph["children"] = withBox;
+    JS.invoke(pKids, "unshift", element("input", JS.object("type", "checkbox", "checked", checkedVal, "disabled", true), emptyChildren()));
     props["className"] = arr1("task-list-item");
   }
   JsValue children = emptyChildren();
   int index = 0;
-  int rn = JS.number(JS.get(results, "length")).toInt();
+  int rn = results.length.toInt();
   while (index < rn) {
     JsValue child = results[index];
-    bool isP = JS.get(child, "type") is string && JS.get(child, "type") == "element" && JS.get(child, "tagName") is string && JS.get(child, "tagName") == "p";
+    bool isP = isElement(child, "p");
     if (loose || index != 0 || !isP) {
       JS.push(children, textNode("\n"));
     }
     if (isP && !loose) {
-      JsValue inner = JS.get(child, "children");
-      int k = 0;
-      int kn = 0;
+      JsValue inner = md(child).children;
       if (JS.isArray(inner)) {
-        kn = JS.number(JS.get(inner, "length")).toInt();
-      }
-      while (k < kn) {
-        JS.push(children, inner[k]);
-        k = k + 1;
+        JS.apply(JS.get(children, "push"), children, inner);
       }
     } else {
       JS.push(children, child);
@@ -268,8 +241,7 @@ JsValue handleListItem(JsValue _s, JsValue state, JsValue node, JsValue parent) 
   }
   if (rn > 0) {
     JsValue tail = results[rn - 1];
-    bool tailP = JS.get(tail, "type") is string && JS.get(tail, "type") == "element" && JS.get(tail, "tagName") is string && JS.get(tail, "tagName") == "p";
-    if (loose || !tailP) {
+    if (loose || !isElement(tail, "p")) {
       JS.push(children, textNode("\n"));
     }
   }
@@ -279,21 +251,24 @@ JsValue handleListItem(JsValue _s, JsValue state, JsValue node, JsValue parent) 
 JsValue handleList(JsValue _s, JsValue state, JsValue node, JsValue _p) {
   JsValue props = JS.object();
   JsValue results = stateAll(state, node);
-  JsValue startVal = JS.get(node, "start");
-  if (startVal is float && startVal.toInt() != 1) {
+  JsValue startVal = md(node).start;
+  if (JS.typeOf(startVal) == "number" && JS.number(startVal) != 1.0) {
     props["start"] = startVal;
   }
   int i = 0;
-  int n = JS.number(JS.get(results, "length")).toInt();
+  int n = results.length.toInt();
   while (i < n) {
-    JsValue childProps = JS.get(results[i], "properties");
-    if (!JS.isUndefined(childProps) && !JS.isNullish(childProps) && arrayIncludes(JS.get(childProps, "className"), "task-list-item")) {
+    JsValue child = results[i];
+    JsValue childProps = md(child).properties;
+    if (isElement(child, "li") && !JS.isUndefined(childProps) && !JS.isNullish(childProps) && JS.isArray(JS.get(childProps, "className")) && arrayIncludes(JS.get(childProps, "className"), "task-list-item")) {
       props["className"] = arr1("contains-task-list");
+      i = n;
+    } else {
+      i = i + 1;
     }
-    i = i + 1;
   }
   string tag = "ul";
-  if (JS.get(node, "ordered").truthy()) {
+  if (md(node).ordered.truthy()) {
     tag = "ol";
   }
   return finish(state, node, element(tag, props, JS.call(JS.get(state, "wrap"), state, results, true)));
@@ -331,7 +306,7 @@ JsValue handleTableRow(JsValue _s, JsValue state, JsValue node, JsValue parent) 
   JsValue align = JS.undefined();
   if (!(JS.isUndefined(parent) || JS.isNullish(parent))) {
     siblings = JS.get(parent, "children");
-    if (JS.get(parent, "type") is string && JS.get(parent, "type") == "table") {
+    if (isType(parent, "table")) {
       align = JS.get(parent, "align");
     }
   }
@@ -385,14 +360,15 @@ JsValue mapGet(JsValue map, string id) {
 }
 
 string revertSuffix(JsValue node) {
-  string subtype = stringField(node, "referenceType");
-  if (subtype == "collapsed") {
+  MdNode n = md(node);
+  JsValue subtype = n.referenceType;
+  if (subtype is string && subtype == "collapsed") {
     return "][]";
   }
-  if (subtype == "full") {
-    JsValue labelVal = JS.get(node, "label");
+  if (subtype is string && subtype == "full") {
+    JsValue labelVal = n.label;
     if (JS.isUndefined(labelVal) || JS.isNullish(labelVal)) {
-      return "][" + jsString(JS.get(node, "identifier")) + "]";
+      return "][" + jsString(n.identifier) + "]";
     }
     return "][" + jsString(labelVal) + "]";
   }
@@ -401,25 +377,18 @@ string revertSuffix(JsValue node) {
 
 JsValue revertReference(JsValue state, JsValue node) {
   string suffix = revertSuffix(node);
-  if (JS.get(node, "type") is string && JS.get(node, "type") == "imageReference") {
-    return arr1(textNode("![" + stringField(node, "alt") + suffix));
+  if (isType(node, "imageReference")) {
+    return arr1(textNode("![" + jsString(md(node).alt) + suffix));
   }
   JsValue contents = stateAll(state, node);
-  if (JS.number(JS.get(contents, "length")) > 0.0 && JS.get(contents[0], "type") is string && JS.get(contents[0], "type") == "text") {
-    contents[0]["value"] = "[" + stringField(contents[0], "value");
+  if (contents.length > 0.0 && isType(contents[0], "text")) {
+    contents[0]["value"] = "[" + textValue(contents[0]);
   } else {
-    JsValue next = arr1(textNode("["));
-    int i = 0;
-    int n = JS.number(JS.get(contents, "length")).toInt();
-    while (i < n) {
-      JS.push(next, contents[i]);
-      i = i + 1;
-    }
-    contents = next;
+    JS.invoke(contents, "unshift", textNode("["));
   }
-  int cn = JS.number(JS.get(contents, "length")).toInt();
-  if (cn > 0 && JS.get(contents[cn - 1], "type") is string && JS.get(contents[cn - 1], "type") == "text") {
-    contents[cn - 1]["value"] = stringField(contents[cn - 1], "value") + suffix;
+  int cn = contents.length.toInt();
+  if (cn > 0 && isType(contents[cn - 1], "text")) {
+    contents[cn - 1]["value"] = textValue(contents[cn - 1]) + suffix;
   } else {
     JS.push(contents, textNode(suffix));
   }
@@ -432,7 +401,7 @@ JsValue handleLinkReference(JsValue _s, JsValue state, JsValue node, JsValue _p)
     return revertReference(state, node);
   }
   JsValue props = JS.object();
-  props["href"] = normalizeUri(stringField(found, "url"));
+  props["href"] = normalizeNodeUri(found);
   JsValue title = JS.get(found, "title");
   if (!(JS.isUndefined(title) || JS.isNullish(title))) {
     props["title"] = title;
@@ -446,7 +415,7 @@ JsValue handleImageReference(JsValue _s, JsValue state, JsValue node, JsValue _p
     return revertReference(state, node);
   }
   JsValue props = JS.object();
-  props["src"] = normalizeUri(stringField(found, "url"));
+  props["src"] = normalizeNodeUri(found);
   JsValue alt = JS.get(node, "alt");
   if (!(JS.isUndefined(alt) || JS.isNullish(alt))) {
     props["alt"] = alt;
@@ -468,7 +437,7 @@ JsValue unknownDefault(JsValue state, JsValue node) {
     data = JS.object();
   }
   JsValue result = JS.undefined();
-  if (hasOwn(node, "value") && !(hasOwn(data, "hProperties") || hasOwn(data, "hChildren"))) {
+  if (JS.in("value", node) && !(hasOwn(data, "hProperties") || hasOwn(data, "hChildren"))) {
     result = textNode(jsString(JS.get(node, "value")));
   } else {
     result = element("div", JS.object(), stateAll(state, node));
@@ -478,24 +447,17 @@ JsValue unknownDefault(JsValue state, JsValue node) {
 }
 
 JsValue oneImpl(JsValue self, JsValue node, JsValue parent) {
-  if (JS.isUndefined(node) || JS.isNullish(node) || JS.typeOf(node) != "object") {
-    throw JS.construct(Error, "Cannot compile `" + jsString(node) + "`");
-  }
-  JsValue typeVal = JS.get(node, "type");
-  if (!(typeVal is string)) {
-    throw JS.construct(Error, "Cannot compile unknown node");
-  }
-  string type = typeVal;
+  string type = md(node).type;
   JsValue handlers = JS.get(self, "handlers");
   if (hasOwn(handlers, type)) {
     JsValue handle = JS.get(handlers, type);
-    if (!(JS.isUndefined(handle) || JS.isNullish(handle) || !handle.truthy())) {
+    if (handle.truthy()) {
       return JS.call(handle, handlers, self, node, parent);
     }
   }
   JsValue pass = JS.get(JS.get(self, "options"), "passThrough");
   if (JS.isArray(pass) && arrayIncludes(pass, type)) {
-    if (hasOwn(node, "children")) {
+    if (JS.in("children", node)) {
       JsValue copied = JS.object();
       for (string key in node) {
         if (key != "children") {
@@ -516,7 +478,7 @@ JsValue oneImpl(JsValue self, JsValue node, JsValue parent) {
 
 JsValue allImpl(JsValue self, JsValue parent) {
   JsValue values = emptyChildren();
-  if (JS.isUndefined(parent) || JS.isNullish(parent) || !hasOwn(parent, "children")) {
+  if (!JS.in("children", parent)) {
     return values;
   }
   JsValue nodes = JS.get(parent, "children");
@@ -528,13 +490,13 @@ JsValue allImpl(JsValue self, JsValue parent) {
   while (index < n) {
     JsValue result = JS.call(JS.get(self, "one"), self, nodes[index], parent);
     if (!(JS.isUndefined(result) || JS.isNullish(result) || !result.truthy())) {
-      if (index > 0 && JS.get(nodes[index - 1], "type") is string && JS.get(nodes[index - 1], "type") == "break" && !JS.isArray(result)) {
-        if (JS.get(result, "type") is string && JS.get(result, "type") == "text") {
-          result["value"] = trimMarkdownSpaceStart(stringField(result, "value"));
-        } else if (JS.get(result, "type") is string && JS.get(result, "type") == "element") {
-          JsValue kids = JS.get(result, "children");
-          if (JS.isArray(kids) && JS.number(JS.get(kids, "length")) > 0.0 && JS.get(kids[0], "type") is string && JS.get(kids[0], "type") == "text") {
-            kids[0]["value"] = trimMarkdownSpaceStart(stringField(kids[0], "value"));
+      if (index > 0 && isType(nodes[index - 1], "break") && !JS.isArray(result)) {
+        if (isType(result, "text")) {
+          result["value"] = trimMarkdownSpaceStart(textValue(result));
+        } else if (isType(result, "element")) {
+          JsValue kids = md(result).children;
+          if (JS.isArray(kids) && kids.length > 0.0 && isType(kids[0], "text")) {
+            kids[0]["value"] = trimMarkdownSpaceStart(textValue(kids[0]));
           }
         }
       }
@@ -610,29 +572,29 @@ JsValue oneMethod(JsValue self, JsValue node, JsValue parent) {
 }
 
 void collectDefs(JsValue node, JsValue definitionById, JsValue footnoteById) {
-  if (JS.isUndefined(node) || JS.isNullish(node) || JS.typeOf(node) != "object") {
-    return;
-  }
-  JsValue typeVal = JS.get(node, "type");
-  if (typeVal is string && (typeVal == "definition" || typeVal == "footnoteDefinition")) {
-    string id = definitionId(node);
-    JsValue map = definitionById;
-    if (typeVal == "footnoteDefinition") {
-      map = footnoteById;
+  if (!(JS.isUndefined(node) || JS.isNullish(node)) && JS.typeOf(node) == "object") {
+    string typeVal = md(node).type;
+    if (typeVal == "definition" || typeVal == "footnoteDefinition") {
+      string id = definitionId(node);
+      JsValue map = definitionById;
+      if (typeVal == "footnoteDefinition") {
+        map = footnoteById;
+      }
+      if (!JS.call(JS.get(map, "has"), map, id).truthy()) {
+        JS.call(JS.get(map, "set"), map, id, node);
+      }
     }
-    if (!JS.call(JS.get(map, "has"), map, id).truthy()) {
-      JS.call(JS.get(map, "set"), map, id, node);
+  }
+  if (JS.in("children", node)) {
+    JsValue children = JS.get(node, "children");
+    if (children.truthy() && JS.isArray(children)) {
+      int n = children.length.toInt();
+      int i = 0;
+      while (i < n) {
+        collectDefs(children[i], definitionById, footnoteById);
+        i = i + 1;
+      }
     }
-  }
-  JsValue children = JS.get(node, "children");
-  if (!JS.isArray(children)) {
-    return;
-  }
-  int n = JS.number(JS.get(children, "length")).toInt();
-  int i = 0;
-  while (i < n) {
-    collectDefs(children[i], definitionById, footnoteById);
-    i = i + 1;
   }
 }
 
@@ -799,15 +761,15 @@ JsValue buildFooter(JsValue state) {
       rereferenceIndex = rereferenceIndex + 1;
     }
     int cn = JS.number(JS.get(content, "length")).toInt();
-    if (cn > 0 && JS.get(content[cn - 1], "type") is string && JS.get(content[cn - 1], "type") == "element" && JS.get(content[cn - 1], "tagName") is string && JS.get(content[cn - 1], "tagName") == "p") {
-      JsValue pKids = JS.get(content[cn - 1], "children");
+    if (cn > 0 && isElement(content[cn - 1], "p")) {
+      JsValue pKids = md(content[cn - 1]).children;
       if (!JS.isArray(pKids)) {
         pKids = emptyChildren();
         content[cn - 1]["children"] = pKids;
       }
-      int pn = JS.number(JS.get(pKids, "length")).toInt();
-      if (pn > 0 && JS.get(pKids[pn - 1], "type") is string && JS.get(pKids[pn - 1], "type") == "text") {
-        pKids[pn - 1]["value"] = stringField(pKids[pn - 1], "value") + " ";
+      int pn = pKids.length.toInt();
+      if (pn > 0 && isType(pKids[pn - 1], "text")) {
+        pKids[pn - 1]["value"] = textValue(pKids[pn - 1]) + " ";
       } else {
         JS.push(pKids, textNode(" "));
       }
